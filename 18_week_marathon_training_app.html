@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>18-Week Marathon Training Hub (2026–2027)</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        coral: {
+                            400: '#fb7185',
+                            500: '#f43f5e',
+                            600: '#e11d48',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <!-- Chart.js via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen antialiased transition-colors duration-200 selection:bg-rose-500/30">
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Hidden File Input for JSON Import -->
+    <input type="file" id="import-file-input" accept=".json" class="hidden" onchange="handleImportFile(event)">
+
+    <!-- Run Quick-Log Modal (for Calendar clicks) -->
+    <div id="run-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span id="modal-run-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider mb-1.5"></span>
+                    <h3 id="modal-run-title" class="text-lg font-extrabold text-slate-900 dark:text-white"></h3>
+                    <p id="modal-run-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
+                </div>
+                <button onclick="closeRunModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer">
+                <input type="checkbox" id="modal-completed" class="w-5 h-5 rounded accent-emerald-500 cursor-pointer">
+                <span class="text-sm font-semibold text-slate-800 dark:text-slate-200">Mark Run as Completed</span>
+            </label>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Actual Miles</label>
+                    <input type="number" step="0.1" min="0" id="modal-miles" oninput="updateModalPacePreview()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Time (MM:SS or H:MM:SS)</label>
+                    <input type="text" id="modal-time" placeholder="e.g. 54:30" oninput="updateModalPacePreview()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Avg HR (bpm)</label>
+                    <input type="number" min="40" max="220" id="modal-hr" placeholder="e.g. 142" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Calculated Pace</label>
+                    <div id="modal-pace-preview" class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-sm font-bold text-indigo-600 dark:text-indigo-300">-- /mi</div>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Run Notes</label>
+                <textarea id="modal-notes" rows="2" placeholder="How did legs, weather, or fueling feel?" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"></textarea>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeRunModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+                <button onclick="saveRunModal()" class="px-5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-500 to-rose-500 text-white shadow-md hover:opacity-95 transition">Save Run</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reset Confirmation Modal (Replaces confirm()) -->
+    <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Reset All Training Data?</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400">This will clear all checked-off runs, logged stats, and cross-training tags. Export a JSON backup first if you want to keep a copy.</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+                <button onclick="confirmResetData()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition">Yes, Reset Everything</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-6">
+
+        <!-- ========================================================= -->
+        <!-- 1. TOP DASHBOARD HEADER                                   -->
+        <!-- ========================================================= -->
+        <header class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm dark:shadow-xl dark:shadow-black/20">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <!-- Brand & Title -->
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-rose-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 shrink-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                            18-Week Marathon Training Hub
+                        </h1>
+                        <p id="header-date-range" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                            Dec 29, 2026 &ndash; May 2, 2027 &bull; Tue / Wed / Thu / Sat Schedule
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Right Controls: Alignment Mode Toggle, Theme Toggle, Data Actions -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Schedule Alignment Mode Toggle -->
+                    <div class="inline-flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-semibold">
+                        <button id="btn-mode-full" onclick="setScheduleMode('full')" class="px-2.5 py-1.5 rounded-lg transition">18-Wk Full Alignment (May 2 Race)</button>
+                        <button id="btn-mode-gap" onclick="setScheduleMode('gap')" class="px-2.5 py-1.5 rounded-lg transition">Keep Jan 3–9 Off (2-Wk Taper)</button>
+                    </div>
+
+                    <!-- Dark/Light Theme Toggle -->
+                    <button onclick="toggleTheme()" title="Toggle Dark/Light Mode" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 border border-slate-200 dark:border-slate-700 transition">
+                        <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                        <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                    </button>
+
+                    <!-- Export / Import / Reset -->
+                    <button onclick="exportData()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition">Export</button>
+                    <button onclick="triggerImport()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition">Import</button>
+                    <button onclick="openResetModal()" class="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 text-xs font-semibold border border-rose-200 dark:border-rose-800/50 transition">Reset</button>
+                </div>
+            </div>
+
+            <!-- Live Countdowns Row -->
+            <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="flex items-center justify-between px-4 py-3 rounded-xl bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-rose-500/10 border border-indigo-500/20">
+                    <div>
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Full Marathon Race Day (26.2 mi)</div>
+                        <div id="marathon-date-label" class="text-sm font-bold text-slate-800 dark:text-white mt-0.5">Sunday, May 2, 2027</div>
+                    </div>
+                    <div class="text-right">
+                        <div id="countdown-marathon" class="text-2xl font-black text-rose-600 dark:text-rose-400 leading-none">--</div>
+                        <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">days to go</div>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/25">
+                    <div>
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Half Marathon Tune-Up (13.1 mi)</div>
+                        <div id="half-date-label" class="text-sm font-bold text-slate-800 dark:text-white mt-0.5">Sunday, Feb 21, 2027 (Week 8)</div>
+                    </div>
+                    <div class="text-right">
+                        <div id="countdown-half" class="text-2xl font-black text-amber-600 dark:text-amber-400 leading-none">--</div>
+                        <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">days to go</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- ========================================================= -->
+        <!-- 4 KPI CARDS                                               -->
+        <!-- ========================================================= -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- KPI 1: Total Miles -->
+            <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Miles</span>
+                    <span id="kpi-miles-pct" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">0%</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1.5">
+                    <span id="kpi-miles-done" class="text-2xl font-black text-slate-900 dark:text-white">0.0</span>
+                    <span id="kpi-miles-total" class="text-xs font-semibold text-slate-500 dark:text-slate-400">/ 461.3 mi</span>
+                </div>
+                <div class="mt-3 w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div id="kpi-miles-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- KPI 2: Runs Completed -->
+            <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Runs Completed</span>
+                    <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1.5">
+                    <span id="kpi-runs-done" class="text-2xl font-black text-slate-900 dark:text-white">0</span>
+                    <span id="kpi-runs-total" class="text-xs font-semibold text-slate-500 dark:text-slate-400">/ 72 runs</span>
+                </div>
+                <p id="kpi-runs-sub" class="mt-2 text-xs text-slate-500 dark:text-slate-400">18 weeks &times; 4 runs/week</p>
+            </div>
+
+            <!-- KPI 3: Longest Run Logged -->
+            <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Longest Run Logged</span>
+                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1.5">
+                    <span id="kpi-longest-run" class="text-2xl font-black text-slate-900 dark:text-white">0.0</span>
+                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">mi</span>
+                </div>
+                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Target: 20 mi Peak / 26.2 Race</p>
+            </div>
+
+            <!-- KPI 4: Selected Week Mileage -->
+            <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span id="kpi-week-label" class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Week 1 Mileage</span>
+                    <span id="kpi-week-phase" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">Base Build</span>
+                </div>
+                <div class="mt-2 flex items-baseline gap-1.5">
+                    <span id="kpi-week-done" class="text-2xl font-black text-slate-900 dark:text-white">0.0</span>
+                    <span id="kpi-week-planned" class="text-xs font-semibold text-slate-500 dark:text-slate-400">/ 15.0 mi</span>
+                </div>
+                <p id="kpi-week-dates" class="mt-2 text-xs text-slate-500 dark:text-slate-400">Dec 29, 2026 – Jan 2, 2027</p>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 2. VIEW SWITCHER TABS                                     -->
+        <!-- ========================================================= -->
+        <nav class="flex items-center gap-2 overflow-x-auto no-scrollbar bg-white dark:bg-slate-900/95 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <button id="tab-weekly" onclick="switchView('weekly')" class="flex-1 min-w-[130px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition">Weekly Tracker</button>
+            <button id="tab-calendar" onclick="switchView('calendar')" class="flex-1 min-w-[130px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition">Calendar View</button>
+            <button id="tab-analytics" onclick="switchView('analytics')" class="flex-1 min-w-[130px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition">Mileage Chart</button>
+            <button id="tab-pace" onclick="switchView('pace')" class="flex-1 min-w-[130px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition">Pace &amp; Splits</button>
+        </nav>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 1: WEEKLY TRACKER                                    -->
+        <!-- ========================================================= -->
+        <section id="view-weekly" class="space-y-5">
+            <!-- Horizontal Scrollable Week Pills -->
+            <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <span id="week-pills-label" class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Select Training Week (1–18)</span>
+                    <span class="text-xs text-slate-400 hidden sm:inline">Scroll horizontally &rarr;</span>
+                </div>
+                <div id="week-pills-container" class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"></div>
+            </div>
+
+            <!-- Selected Week Header & Cards -->
+            <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+                    <div>
+                        <div class="flex items-center gap-2.5 flex-wrap">
+                            <h2 id="weekly-header-title" class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Week 1</h2>
+                            <span id="weekly-header-phase" class="px-2.5 py-0.5 rounded-full text-xs font-bold"></span>
+                        </div>
+                        <p id="weekly-header-sub" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1"></p>
+                    </div>
+                    <!-- Optional Mon/Fri/Sun Cross-Training Quick-Checks -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Off-Days:</span>
+                        <div id="offday-tags-container" class="flex items-center gap-1.5"></div>
+                    </div>
+                </div>
+
+                <!-- Gap Week Info Banner (Shown on Week 1 & Week 2) -->
+                <div id="gap-week-banner" class="hidden p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-xs sm:text-sm text-indigo-800 dark:text-indigo-200 flex items-center gap-2.5">
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-500 text-white text-[10px] font-bold uppercase shrink-0">Planner Note</span>
+                    <span><strong>Jan 3 – Jan 9, 2027</strong> is scheduled as an <strong>Off / Recovery Gap Week</strong> (blank in your paper planner) between Week 1 and Week 2.</span>
+                </div>
+
+                <!-- 4 Scheduled Run Cards -->
+                <div id="weekly-runs-container" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 2: CALENDAR VIEW (DEC 2026 - MAY 2027)               -->
+        <!-- ========================================================= -->
+        <section id="view-calendar" class="hidden space-y-4">
+            <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Monthly Planner Calendar</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Click any scheduled run pill to check it off or log stats.</p>
+                    </div>
+                    <div id="calendar-month-tabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800"></div>
+                </div>
+
+                <!-- Legend -->
+                <div class="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-500 dark:text-slate-400 mb-4">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Completed</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span> Planned Run</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Long Run</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Half / Full Marathon</span>
+                </div>
+
+                <!-- Sun-Sat Grid Header -->
+                <div class="grid grid-cols-7 gap-1.5 sm:gap-2 text-center text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                    <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                </div>
+
+                <!-- Calendar Cells -->
+                <div id="calendar-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 3: MILEAGE CHART & ANALYTICS                         -->
+        <!-- ========================================================= -->
+        <section id="view-analytics" class="hidden space-y-5">
+            <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">18-Week Mileage Progression</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Planned vs. Completed weekly miles &amp; Long Run progression</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                        <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><span class="w-3 h-3 rounded bg-indigo-500/40 border border-indigo-400"></span> Planned</span>
+                        <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><span class="w-3 h-3 rounded bg-emerald-500"></span> Completed</span>
+                        <span class="flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><span class="w-3 h-0.5 bg-rose-500"></span> Long Run</span>
+                    </div>
+                </div>
+                <div class="relative w-full h-72 sm:h-80">
+                    <canvas id="mileageChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Key Milestones Summary -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+                    <div class="text-[11px] font-bold uppercase text-sky-500">Step-Back Weeks</div>
+                    <div id="ms-stepback" class="text-sm font-extrabold text-slate-900 dark:text-white mt-1">W3, W6, W9, W12, W14</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Built-in recovery</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+                    <div class="text-[11px] font-bold uppercase text-amber-500">Half Marathon</div>
+                    <div id="ms-half" class="text-sm font-extrabold text-slate-900 dark:text-white mt-1">Week 8 (Feb 21)</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">13.1 mi Tune-Up</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+                    <div class="text-[11px] font-bold uppercase text-rose-500">Peak Week</div>
+                    <div id="ms-peak" class="text-sm font-extrabold text-slate-900 dark:text-white mt-1">Week 15 (Apr 10)</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">40 mi total / 20 mi LR</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+                    <div class="text-[11px] font-bold uppercase text-emerald-500">Taper &amp; Race</div>
+                    <div id="ms-taper" class="text-sm font-extrabold text-slate-900 dark:text-white mt-1">W16–W18 (May 2)</div>
+                    <div id="ms-taper-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">29 &rarr; 21 &rarr; 26.2 mi</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 4: PACE & SPLIT CALCULATOR                           -->
+        <!-- ========================================================= -->
+        <section id="view-pace" class="hidden space-y-5">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Calculator Inputs -->
+                <div class="lg:col-span-5 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pace &amp; Split Calculator</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Enter a target finish time or pace to generate race splits and training zones.</p>
+                    </div>
+
+                    <!-- Distance Selector -->
+                    <div class="flex bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+                        <button id="calc-btn-full" onclick="setCalcDistance(26.2)" class="flex-1 py-2 rounded-lg text-xs font-bold transition">Full Marathon (26.2 mi)</button>
+                        <button id="calc-btn-half" onclick="setCalcDistance(13.1)" class="flex-1 py-2 rounded-lg text-xs font-bold transition">Half Marathon (13.1 mi)</button>
+                    </div>
+
+                    <!-- Target Finish Time -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Target Finish Time (H : MM : SS)</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <input type="number" id="calc-hours" min="0" max="9" value="4" oninput="calcFromFinishTime()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                                <span class="block text-[10px] text-center text-slate-400 mt-1">Hours</span>
+                            </div>
+                            <div>
+                                <input type="number" id="calc-mins" min="0" max="59" value="15" oninput="calcFromFinishTime()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                                <span class="block text-[10px] text-center text-slate-400 mt-1">Minutes</span>
+                            </div>
+                            <div>
+                                <input type="number" id="calc-secs" min="0" max="59" value="0" oninput="calcFromFinishTime()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                                <span class="block text-[10px] text-center text-slate-400 mt-1">Seconds</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Or Target Pace -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Or Target Pace (Min : Sec / Mile)</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <input type="number" id="calc-pace-min" min="4" max="20" value="9" oninput="calcFromPace()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:border-rose-500">
+                                <span class="block text-[10px] text-center text-slate-400 mt-1">Min / mi</span>
+                            </div>
+                            <div>
+                                <input type="number" id="calc-pace-sec" min="0" max="59" value="44" oninput="calcFromPace()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:border-rose-500">
+                                <span class="block text-[10px] text-center text-slate-400 mt-1">Sec / mi</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Training Pace Zones -->
+                    <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Recommended Training Zones</h3>
+                        <div id="training-zones-container" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- Split Table -->
+                <div class="lg:col-span-7 bg-white dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Key Race Splits</h3>
+                        <span id="calc-summary-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">9:44 /mi</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs sm:text-sm">
+                            <thead>
+                                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase text-[11px]">
+                                    <th class="py-2.5 px-3">Checkpoint</th>
+                                    <th class="py-2.5 px-3">Distance</th>
+                                    <th class="py-2.5 px-3 text-right">Even Split</th>
+                                    <th class="py-2.5 px-3 text-right">Negative Split</th>
+                                </tr>
+                            </thead>
+                            <tbody id="splits-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <footer class="text-center text-xs text-slate-400 dark:text-slate-500 py-3">
+            Saved automatically to localStorage &bull; Marathon Plan (Dec 29, 2026 – Sun, May 2, 2027)
+        </footer>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- APPLICATION LOGIC                                         -->
+    <!-- ========================================================= -->
+    <script>
+        var STORAGE_KEY = 'marathon_18wk_app_v2';
+        var MARATHON_DATE = '2027-05-02';
+        var mileageChart = null;
+        var activeModalRunDate = null;
+        var calcDistance = 26.2;
+
+        // Mode 1 (Default): 18-Wk Full Alignment (May 2 Race) — 461.3 mi, 72 runs
+        var SCHEDULE_FULL = [
+            { week: 1, phase: 'Base Build', range: 'Dec 27, 2026 – Jan 2, 2027', plannedTotal: 15, runs: [
+                { date: '2026-12-29', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2026-12-30', day: 'Wed', miles: 3, type: 'Mid-Week Run' },
+                { date: '2026-12-31', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-02', day: 'Sat', miles: 6, type: 'Long Run' }
+            ]},
+            { week: 2, phase: 'Base Build', range: 'Jan 3 – Jan 9, 2027', plannedTotal: 16, runs: [
+                { date: '2027-01-05', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-06', day: 'Wed', miles: 3, type: 'Mid-Week Run' },
+                { date: '2027-01-07', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-09', day: 'Sat', miles: 7, type: 'Long Run' }
+            ]},
+            { week: 3, phase: 'Step-Back', range: 'Jan 10 – Jan 16, 2027', plannedTotal: 15, runs: [
+                { date: '2027-01-12', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-13', day: 'Wed', miles: 4, type: 'Mid-Week Run' },
+                { date: '2027-01-14', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-16', day: 'Sat', miles: 5, type: 'Long Run' }
+            ]},
+            { week: 4, phase: 'Base Build', range: 'Jan 17 – Jan 23, 2027', plannedTotal: 19, runs: [
+                { date: '2027-01-19', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-20', day: 'Wed', miles: 4, type: 'Mid-Week Run' },
+                { date: '2027-01-21', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-23', day: 'Sat', miles: 9, type: 'Long Run' }
+            ]},
+            { week: 5, phase: 'Base Build', range: 'Jan 24 – Jan 30, 2027', plannedTotal: 21, runs: [
+                { date: '2027-01-26', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-27', day: 'Wed', miles: 5, type: 'Mid-Week Medium' },
+                { date: '2027-01-28', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-30', day: 'Sat', miles: 10, type: 'Long Run' }
+            ]},
+            { week: 6, phase: 'Step-Back', range: 'Jan 31 – Feb 6, 2027', plannedTotal: 18, runs: [
+                { date: '2027-02-02', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-03', day: 'Wed', miles: 5, type: 'Mid-Week Medium' },
+                { date: '2027-02-04', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-06', day: 'Sat', miles: 7, type: 'Long Run' }
+            ]},
+            { week: 7, phase: 'Build', range: 'Feb 7 – Feb 13, 2027', plannedTotal: 24, runs: [
+                { date: '2027-02-09', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-10', day: 'Wed', miles: 6, type: 'Mid-Week Medium' },
+                { date: '2027-02-11', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-13', day: 'Sat', miles: 12, type: 'Long Run' }
+            ]},
+            { week: 8, phase: 'Half Marathon', range: 'Feb 14 – Feb 21, 2027', plannedTotal: 25.1, runs: [
+                { date: '2027-02-16', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-17', day: 'Wed', miles: 6, type: 'Mid-Week Medium' },
+                { date: '2027-02-18', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-21', day: 'Sun', miles: 13.1, type: 'Half Marathon Race', isRace: true }
+            ]},
+            { week: 9, phase: 'Step-Back', range: 'Feb 21 – Feb 27, 2027', plannedTotal: 24, runs: [
+                { date: '2027-02-23', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-24', day: 'Wed', miles: 7, type: 'Mid-Week Medium' },
+                { date: '2027-02-25', day: 'Thu', miles: 4, type: 'Easy Run' },
+                { date: '2027-02-27', day: 'Sat', miles: 10, type: 'Long Run' }
+            ]},
+            { week: 10, phase: 'Endurance Build', range: 'Feb 28 – Mar 6, 2027', plannedTotal: 29, runs: [
+                { date: '2027-03-02', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-03-03', day: 'Wed', miles: 7, type: 'Mid-Week Medium' },
+                { date: '2027-03-04', day: 'Thu', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-06', day: 'Sat', miles: 15, type: 'Long Run' }
+            ]},
+            { week: 11, phase: 'Endurance Build', range: 'Mar 7 – Mar 13, 2027', plannedTotal: 32, runs: [
+                { date: '2027-03-09', day: 'Tue', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-10', day: 'Wed', miles: 8, type: 'Mid-Week Medium' },
+                { date: '2027-03-11', day: 'Thu', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-13', day: 'Sat', miles: 16, type: 'Long Run' }
+            ]},
+            { week: 12, phase: 'Step-Back', range: 'Mar 14 – Mar 20, 2027', plannedTotal: 29, runs: [
+                { date: '2027-03-16', day: 'Tue', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-17', day: 'Wed', miles: 8, type: 'Mid-Week Medium' },
+                { date: '2027-03-18', day: 'Thu', miles: 5, type: 'Easy Run' },
+                { date: '2027-03-20', day: 'Sat', miles: 12, type: 'Long Run' }
+            ]},
+            { week: 13, phase: 'Peak Build', range: 'Mar 21 – Mar 27, 2027', plannedTotal: 36, runs: [
+                { date: '2027-03-23', day: 'Tue', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-24', day: 'Wed', miles: 9, type: 'Mid-Week Medium' },
+                { date: '2027-03-25', day: 'Thu', miles: 5, type: 'Easy Run' },
+                { date: '2027-03-27', day: 'Sat', miles: 18, type: 'Long Run' }
+            ]},
+            { week: 14, phase: 'Step-Back', range: 'Mar 28 – Apr 3, 2027', plannedTotal: 33, runs: [
+                { date: '2027-03-30', day: 'Tue', miles: 5, type: 'Easy Run' },
+                { date: '2027-03-31', day: 'Wed', miles: 9, type: 'Mid-Week Medium' },
+                { date: '2027-04-01', day: 'Thu', miles: 5, type: 'Easy Run' },
+                { date: '2027-04-03', day: 'Sat', miles: 14, type: 'Long Run' }
+            ]},
+            { week: 15, phase: 'Peak Week', range: 'Apr 4 – Apr 10, 2027', plannedTotal: 40, runs: [
+                { date: '2027-04-06', day: 'Tue', miles: 5, type: 'Easy Run' },
+                { date: '2027-04-07', day: 'Wed', miles: 10, type: 'Mid-Week Medium' },
+                { date: '2027-04-08', day: 'Thu', miles: 5, type: 'Easy Run' },
+                { date: '2027-04-10', day: 'Sat', miles: 20, type: 'Peak Long Run!' }
+            ]},
+            { week: 16, phase: 'Taper 1', range: 'Apr 11 – Apr 17, 2027', plannedTotal: 29, runs: [
+                { date: '2027-04-13', day: 'Tue', miles: 5, type: 'Easy Run' },
+                { date: '2027-04-14', day: 'Wed', miles: 8, type: 'Mid-Week Medium' },
+                { date: '2027-04-15', day: 'Thu', miles: 4, type: 'Easy Run' },
+                { date: '2027-04-17', day: 'Sat', miles: 12, type: 'Long Run' }
+            ]},
+            { week: 17, phase: 'Taper 2', range: 'Apr 18 – Apr 24, 2027', plannedTotal: 21, runs: [
+                { date: '2027-04-20', day: 'Tue', miles: 4, type: 'Easy Run' },
+                { date: '2027-04-21', day: 'Wed', miles: 6, type: 'Mid-Week Run' },
+                { date: '2027-04-22', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-04-24', day: 'Sat', miles: 8, type: 'Long Run' }
+            ]},
+            { week: 18, phase: 'Race Week', range: 'Apr 25 – May 2, 2027', plannedTotal: 35.2, runs: [
+                { date: '2027-04-27', day: 'Tue', miles: 3, type: 'Easy Shakeout' },
+                { date: '2027-04-28', day: 'Wed', miles: 4, type: 'Easy Shakeout' },
+                { date: '2027-04-29', day: 'Thu', miles: 2, type: 'Easy Shakeout' },
+                { date: '2027-05-02', day: 'Sun', miles: 26.2, type: 'MARATHON RACE DAY!', isRace: true }
+            ]}
+        ];
+
+        // Mode 2 (Optional): Keep Jan 3–9 Off (2-Wk Taper) — 443.3 mi, 68 runs
+        var SCHEDULE_GAP = [
+            { week: 1, phase: 'Base Build', range: 'Dec 27, 2026 – Jan 2, 2027', plannedTotal: 15, runs: [
+                { date: '2026-12-29', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2026-12-30', day: 'Wed', miles: 3, type: 'Mid-Week Run' },
+                { date: '2026-12-31', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-02', day: 'Sat', miles: 6, type: 'Long Run' }
+            ]},
+            { week: 2, phase: 'Base Build', range: 'Jan 10 – Jan 16, 2027', plannedTotal: 16, runs: [
+                { date: '2027-01-12', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-13', day: 'Wed', miles: 3, type: 'Mid-Week Run' },
+                { date: '2027-01-14', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-16', day: 'Sat', miles: 7, type: 'Long Run' }
+            ]},
+            { week: 3, phase: 'Step-Back', range: 'Jan 17 – Jan 23, 2027', plannedTotal: 15, runs: [
+                { date: '2027-01-19', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-20', day: 'Wed', miles: 4, type: 'Mid-Week Run' },
+                { date: '2027-01-21', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-23', day: 'Sat', miles: 5, type: 'Long Run' }
+            ]},
+            { week: 4, phase: 'Base Build', range: 'Jan 24 – Jan 30, 2027', plannedTotal: 20, runs: [
+                { date: '2027-01-26', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-27', day: 'Wed', miles: 5, type: 'Mid-Week Medium' },
+                { date: '2027-01-28', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-01-30', day: 'Sat', miles: 9, type: 'Long Run' }
+            ]},
+            { week: 5, phase: 'Base Build', range: 'Jan 31 – Feb 6, 2027', plannedTotal: 22, runs: [
+                { date: '2027-02-02', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-03', day: 'Wed', miles: 6, type: 'Mid-Week Medium' },
+                { date: '2027-02-04', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-06', day: 'Sat', miles: 10, type: 'Long Run' }
+            ]},
+            { week: 6, phase: 'Step-Back', range: 'Feb 7 – Feb 13, 2027', plannedTotal: 19, runs: [
+                { date: '2027-02-09', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-10', day: 'Wed', miles: 6, type: 'Mid-Week Medium' },
+                { date: '2027-02-11', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-13', day: 'Sat', miles: 7, type: 'Long Run' }
+            ]},
+            { week: 7, phase: 'Build', range: 'Feb 14 – Feb 20, 2027', plannedTotal: 24, runs: [
+                { date: '2027-02-16', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-17', day: 'Wed', miles: 6, type: 'Mid-Week Medium' },
+                { date: '2027-02-18', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-20', day: 'Sat', miles: 12, type: 'Long Run' }
+            ]},
+            { week: 8, phase: 'Half Marathon', range: 'Feb 21 – Feb 28, 2027', plannedTotal: 25.1, runs: [
+                { date: '2027-02-23', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-24', day: 'Wed', miles: 6, type: 'Mid-Week Medium' },
+                { date: '2027-02-25', day: 'Thu', miles: 3, type: 'Easy Run' },
+                { date: '2027-02-28', day: 'Sun', miles: 13.1, type: 'Half Marathon Race', isRace: true }
+            ]},
+            { week: 9, phase: 'Recovery Build', range: 'Feb 28 – Mar 6, 2027', plannedTotal: 24, runs: [
+                { date: '2027-03-02', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-03-03', day: 'Wed', miles: 7, type: 'Mid-Week Medium' },
+                { date: '2027-03-04', day: 'Thu', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-06', day: 'Sat', miles: 10, type: 'Long Run' }
+            ]},
+            { week: 10, phase: 'Endurance Build', range: 'Mar 7 – Mar 13, 2027', plannedTotal: 29, runs: [
+                { date: '2027-03-09', day: 'Tue', miles: 3, type: 'Easy Run' },
+                { date: '2027-03-10', day: 'Wed', miles: 7, type: 'Mid-Week Medium' },
+                { date: '2027-03-11', day: 'Thu', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-13', day: 'Sat', miles: 15, type: 'Long Run' }
+            ]},
+            { week: 11, phase: 'Endurance Build', range: 'Mar 14 – Mar 20, 2027', plannedTotal: 32, runs: [
+                { date: '2027-03-16', day: 'Tue', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-17', day: 'Wed', miles: 8, type: 'Mid-Week Medium' },
+                { date: '2027-03-18', day: 'Thu', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-20', day: 'Sat', miles: 16, type: 'Long Run' }
+            ]},
+            { week: 12, phase: 'Step-Back', range: 'Mar 21 – Mar 27, 2027', plannedTotal: 29, runs: [
+                { date: '2027-03-23', day: 'Tue', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-24', day: 'Wed', miles: 8, type: 'Mid-Week Medium' },
+                { date: '2027-03-25', day: 'Thu', miles: 5, type: 'Easy Run' },
+                { date: '2027-03-27', day: 'Sat', miles: 12, type: 'Long Run' }
+            ]},
+            { week: 13, phase: 'Peak Build', range: 'Mar 28 – Apr 3, 2027', plannedTotal: 36, runs: [
+                { date: '2027-03-30', day: 'Tue', miles: 4, type: 'Easy Run' },
+                { date: '2027-03-31', day: 'Wed', miles: 9, type: 'Mid-Week Medium' },
+                { date: '2027-04-01', day: 'Thu', miles: 5, type: 'Easy Run' },
+                { date: '2027-04-03', day: 'Sat', miles: 18, type: 'Long Run' }
+            ]},
+            { week: 14, phase: 'Step-Back', range: 'Apr 4 – Apr 10, 2027', plannedTotal: 33, runs: [
+                { date: '2027-04-06', day: 'Tue', miles: 5, type: 'Easy Run' },
+                { date: '2027-04-07', day: 'Wed', miles: 9, type: 'Mid-Week Medium' },
+                { date: '2027-04-08', day: 'Thu', miles: 5, type: 'Easy Run' },
+                { date: '2027-04-10', day: 'Sat', miles: 14, type: 'Long Run' }
+            ]},
+            { week: 15, phase: 'Peak Week', range: 'Apr 11 – Apr 17, 2027', plannedTotal: 40, runs: [
+                { date: '2027-04-13', day: 'Tue', miles: 5, type: 'Easy Run' },
+                { date: '2027-04-14', day: 'Wed', miles: 10, type: 'Mid-Week Medium' },
+                { date: '2027-04-15', day: 'Thu', miles: 5, type: 'Easy Run' },
+                { date: '2027-04-17', day: 'Sat', miles: 20, type: 'Peak Long Run!' }
+            ]},
+            { week: 16, phase: 'Taper 1', range: 'Apr 18 – Apr 24, 2027', plannedTotal: 29, runs: [
+                { date: '2027-04-20', day: 'Tue', miles: 5, type: 'Easy Run' },
+                { date: '2027-04-21', day: 'Wed', miles: 8, type: 'Mid-Week Medium' },
+                { date: '2027-04-22', day: 'Thu', miles: 4, type: 'Easy Run' },
+                { date: '2027-04-24', day: 'Sat', miles: 12, type: 'Long Run' }
+            ]},
+            { week: 17, phase: 'Race Week', range: 'Apr 25 – May 2, 2027', plannedTotal: 35.2, runs: [
+                { date: '2027-04-27', day: 'Tue', miles: 3, type: 'Easy Shakeout' },
+                { date: '2027-04-28', day: 'Wed', miles: 4, type: 'Easy Shakeout' },
+                { date: '2027-04-29', day: 'Thu', miles: 2, type: 'Easy Shakeout' },
+                { date: '2027-05-02', day: 'Sun', miles: 26.2, type: 'MARATHON RACE DAY!', isRace: true }
+            ]}
+        ];
+
+        var state = {
+            theme: 'dark',
+            activeView: 'weekly',
+            scheduleMode: 'full', // 'full' (Mode 1) or 'gap' (Mode 2)
+            selectedWeek: 1,
+            calendarMonth: 0, // 0=Jan 2027, 1=Feb, 2=Mar, 3=Apr, 4=May
+            logs: {},         // keyed by run.date e.g. '2026-12-29'
+            offDays: {}       // { 'w1-mon': 'Lift' | 'Cross' | 'Rest' | '' }
+        };
+
+        function getActiveSchedule() {
+            return state.scheduleMode === 'gap' ? SCHEDULE_GAP : SCHEDULE_FULL;
+        }
+
+        function loadState() {
+            try {
+                var raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    var parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        state = Object.assign({}, state, parsed);
+                    }
+                }
+            } catch (e) { console.error(e); }
+            var sched = getActiveSchedule();
+            if (state.selectedWeek > sched.length) state.selectedWeek = sched.length;
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) { console.error(e); }
+        }
+
+        // Schedule Alignment Mode Toggle
+        function setScheduleMode(mode) {
+            state.scheduleMode = mode;
+            var sched = getActiveSchedule();
+            if (state.selectedWeek > sched.length) state.selectedWeek = sched.length;
+            saveState();
+            renderHeader();
+            renderKPIs();
+            renderWeeklyView();
+            renderCalendarView();
+            if (state.activeView === 'analytics') renderChart();
+            showToast(mode === 'full' ? 'Switched to 18-Wk Full Alignment (May 2 Race)' : 'Switched to Keep Jan 3–9 Off (2-Wk Taper)');
+        }
+
+        function showToast(msg, type) {
+            var container = document.getElementById('toast-container');
+            var el = document.createElement('div');
+            var cls = type === 'error'
+                ? 'bg-rose-600 text-white border-rose-500'
+                : 'bg-slate-900 dark:bg-slate-800 text-emerald-300 border-emerald-500/40';
+            el.className = 'px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold shadow-xl transition-all duration-300 ' + cls;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(function () {
+                el.style.opacity = '0';
+                setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
+            }, 2400);
+        }
+
+        // Theme Toggle
+        function applyTheme() {
+            if (state.theme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            if (state.activeView === 'analytics') renderChart();
+        }
+
+        function toggleTheme() {
+            state.theme = state.theme === 'dark' ? 'light' : 'dark';
+            saveState();
+            applyTheme();
+        }
+
+        // View Switcher
+        function switchView(view) {
+            state.activeView = view;
+            saveState();
+            var views = ['weekly', 'calendar', 'analytics', 'pace'];
+            for (var i = 0; i < views.length; i++) {
+                var v = views[i];
+                document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
+                var tab = document.getElementById('tab-' + v);
+                if (v === view) {
+                    tab.className = 'flex-1 min-w-[130px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-indigo-500 to-rose-500 text-white shadow-md transition';
+                } else {
+                    tab.className = 'flex-1 min-w-[130px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition';
+                }
+            }
+            if (view === 'calendar') renderCalendarView();
+            if (view === 'analytics') renderChart();
+            if (view === 'pace') calcFromFinishTime();
+        }
+
+        // Header & Countdowns
+        function renderHeader() {
+            var btnFull = document.getElementById('btn-mode-full');
+            var btnGap = document.getElementById('btn-mode-gap');
+            var activeCls = 'bg-indigo-500 text-white shadow-sm';
+            var inactiveCls = 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+            btnFull.className = 'px-2.5 py-1.5 rounded-lg transition ' + (state.scheduleMode === 'full' ? activeCls : inactiveCls);
+            btnGap.className = 'px-2.5 py-1.5 rounded-lg transition ' + (state.scheduleMode === 'gap' ? activeCls : inactiveCls);
+
+            var isFull = state.scheduleMode === 'full';
+            var halfDate = isFull ? '2027-02-21' : '2027-02-28';
+            document.getElementById('half-date-label').textContent = isFull
+                ? 'Sunday, Feb 21, 2027 (Week 8)'
+                : 'Sunday, Feb 28, 2027 (Week 8)';
+
+            // Update Analytics milestone cards
+            document.getElementById('ms-stepback').textContent = isFull ? 'W3, W6, W9, W12, W14' : 'W3, W6, W12, W14';
+            document.getElementById('ms-half').textContent = isFull ? 'Week 8 (Feb 21)' : 'Week 8 (Feb 28)';
+            document.getElementById('ms-peak').textContent = isFull ? 'Week 15 (Apr 10)' : 'Week 15 (Apr 17)';
+            document.getElementById('ms-taper').textContent = isFull ? 'W16–W18 (May 2)' : 'W16–W17 (May 2)';
+            document.getElementById('ms-taper-sub').innerHTML = isFull ? '29 &rarr; 21 &rarr; 26.2 mi' : '29 &rarr; 26.2 mi (2-Wk Taper)';
+
+            var today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            function daysUntil(iso) {
+                var p = iso.split('-');
+                var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+                return Math.ceil((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+            }
+
+            var dMar = daysUntil(MARATHON_DATE);
+            var dHalf = daysUntil(halfDate);
+            document.getElementById('countdown-marathon').textContent = dMar > 0 ? dMar : (dMar === 0 ? 'TODAY!' : 'Done');
+            document.getElementById('countdown-half').textContent = dHalf > 0 ? dHalf : (dHalf === 0 ? 'TODAY!' : 'Done');
+        }
+
+        // KPI Cards
+        function renderKPIs() {
+            var sched = getActiveSchedule();
+            var totalPlanned = 0;
+            var totalRuns = 0;
+            var totalDone = 0;
+            var runsDone = 0;
+            var longest = 0;
+
+            for (var i = 0; i < sched.length; i++) {
+                var wk = sched[i];
+                totalPlanned += wk.plannedTotal;
+                for (var j = 0; j < wk.runs.length; j++) {
+                    totalRuns++;
+                    var r = wk.runs[j];
+                    var log = state.logs[r.date];
+                    if (log && log.completed) {
+                        runsDone++;
+                        var m = parseFloat(log.actualMiles);
+                        var actual = !isNaN(m) ? m : r.miles;
+                        totalDone += actual;
+                        if (actual > longest) longest = actual;
+                    }
+                }
+            }
+
+            var pct = totalPlanned > 0 ? Math.min(100, Math.round((totalDone / totalPlanned) * 100)) : 0;
+            document.getElementById('kpi-miles-done').textContent = totalDone.toFixed(1);
+            document.getElementById('kpi-miles-total').textContent = '/ ' + totalPlanned.toFixed(1) + ' mi';
+            document.getElementById('kpi-miles-pct').textContent = pct + '%';
+            document.getElementById('kpi-miles-bar').style.width = pct + '%';
+            document.getElementById('kpi-runs-done').textContent = runsDone;
+            document.getElementById('kpi-runs-total').textContent = '/ ' + totalRuns + ' runs';
+            document.getElementById('kpi-runs-sub').innerHTML = sched.length + ' weeks &times; 4 runs/week';
+            document.getElementById('kpi-longest-run').textContent = longest.toFixed(1);
+
+            var selWk = sched[state.selectedWeek - 1];
+            var wkDone = 0;
+            for (var k = 0; k < selWk.runs.length; k++) {
+                var rr = selWk.runs[k];
+                var l = state.logs[rr.date];
+                if (l && l.completed) {
+                    var am = parseFloat(l.actualMiles);
+                    wkDone += !isNaN(am) ? am : rr.miles;
+                }
+            }
+            document.getElementById('kpi-week-label').textContent = 'Week ' + selWk.week + ' Mileage';
+            document.getElementById('kpi-week-phase').textContent = selWk.phase;
+            document.getElementById('kpi-week-done').textContent = wkDone.toFixed(1);
+            document.getElementById('kpi-week-planned').textContent = '/ ' + selWk.plannedTotal.toFixed(1) + ' mi';
+            document.getElementById('kpi-week-dates').textContent = selWk.range;
+        }
+
+        // Helpers for Pace & Dates
+        function parseTimeToSeconds(str) {
+            if (!str) return 0;
+            var parts = str.trim().split(':').map(Number);
+            if (parts.some(isNaN)) return 0;
+            if (parts.length === 2) return parts[0] * 60 + parts[1];
+            if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+            return 0;
+        }
+
+        function formatPace(totalSec, miles) {
+            if (!totalSec || !miles || miles <= 0) return '-- /mi';
+            var secPerMi = Math.round(totalSec / miles);
+            var m = Math.floor(secPerMi / 60);
+            var s = secPerMi % 60;
+            return m + ':' + String(s).padStart(2, '0') + ' /mi';
+        }
+
+        function formatDateShort(iso) {
+            var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            var p = iso.split('-');
+            return months[parseInt(p[1], 10) - 1] + ' ' + parseInt(p[2], 10);
+        }
+
+        function getPhaseBadgeClass(phase) {
+            if (phase.indexOf('Step-Back') !== -1) return 'bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30';
+            if (phase.indexOf('Peak') !== -1) return 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30';
+            if (phase.indexOf('Half') !== -1 || phase.indexOf('Race') !== -1) return 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30';
+            if (phase.indexOf('Taper') !== -1) return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30';
+            return 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30';
+        }
+
+        // View 1: Weekly Tracker
+        function selectWeek(wkNum) {
+            state.selectedWeek = wkNum;
+            saveState();
+            renderKPIs();
+            renderWeeklyView();
+        }
+
+        function renderWeeklyView() {
+            var sched = getActiveSchedule();
+            document.getElementById('week-pills-label').textContent = 'Select Training Week (1–' + sched.length + ')';
+
+            var pills = document.getElementById('week-pills-container');
+            pills.innerHTML = '';
+
+            for (var i = 0; i < sched.length; i++) {
+                var w = sched[i];
+                var doneCount = 0;
+                for (var j = 0; j < w.runs.length; j++) {
+                    if (state.logs[w.runs[j].date] && state.logs[w.runs[j].date].completed) doneCount++;
+                }
+                var isSel = w.week === state.selectedWeek;
+                var btn = document.createElement('button');
+                btn.setAttribute('onclick', 'selectWeek(' + w.week + ')');
+                btn.className = 'shrink-0 px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 ' +
+                    (isSel
+                        ? 'bg-indigo-500 border-indigo-500 text-white shadow-md shadow-indigo-500/20'
+                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-indigo-400');
+
+                var dotCls = doneCount === 4 ? 'bg-emerald-400' : (doneCount > 0 ? 'bg-amber-400' : 'bg-slate-300 dark:bg-slate-700');
+                btn.innerHTML = '<span class="w-2 h-2 rounded-full ' + dotCls + '"></span><span>W' + w.week + '</span>';
+                pills.appendChild(btn);
+
+                // Small Gap Week badge between Week 1 and Week 2 in Mode 2 only
+                if (state.scheduleMode === 'gap' && w.week === 1) {
+                    var gap = document.createElement('span');
+                    gap.className = 'shrink-0 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-[10px] font-semibold text-slate-400 border border-dashed border-slate-300 dark:border-slate-700';
+                    gap.title = 'Jan 3 – Jan 9, 2027: Off / Recovery Gap Week';
+                    gap.textContent = 'Gap';
+                    pills.appendChild(gap);
+                }
+            }
+
+            var selWk = sched[state.selectedWeek - 1];
+            document.getElementById('weekly-header-title').textContent = 'Week ' + selWk.week;
+            var phaseEl = document.getElementById('weekly-header-phase');
+            phaseEl.textContent = selWk.phase;
+            phaseEl.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold ' + getPhaseBadgeClass(selWk.phase);
+            document.getElementById('weekly-header-sub').textContent = selWk.range + ' \u2022 Planned Total: ' + selWk.plannedTotal + ' mi';
+
+            // Gap week banner on Week 1 & 2 in Mode 2 only
+            document.getElementById('gap-week-banner').classList.toggle('hidden', !(state.scheduleMode === 'gap' && (selWk.week === 1 || selWk.week === 2)));
+
+            // Off-day quick tags (Mon, Fri, Sun)
+            var offContainer = document.getElementById('offday-tags-container');
+            offContainer.innerHTML = '';
+            var offDays = ['Mon', 'Fri', 'Sun'];
+            for (var d = 0; d < offDays.length; d++) {
+                var dayName = offDays[d];
+                var key = state.scheduleMode + '-w' + selWk.week + '-' + dayName.toLowerCase();
+                var val = state.offDays[key] || '';
+                var b = document.createElement('button');
+                b.setAttribute('onclick', 'cycleOffDay(\'' + key + '\')');
+                var activeStyle = val
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border-emerald-500/40'
+                    : 'bg-slate-100 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800';
+                b.className = 'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition ' + activeStyle;
+                b.textContent = dayName + (val ? ': ' + val : '');
+                offContainer.appendChild(b);
+            }
+
+            // Render 4 Run Cards
+            var container = document.getElementById('weekly-runs-container');
+            container.innerHTML = '';
+
+            for (var rIdx = 0; rIdx < selWk.runs.length; rIdx++) {
+                var run = selWk.runs[rIdx];
+                var log = state.logs[run.date] || { completed: false, actualMiles: '', time: '', hr: '', notes: '' };
+                var done = !!log.completed;
+                var usedMiles = parseFloat(log.actualMiles) || run.miles;
+                var paceStr = formatPace(parseTimeToSeconds(log.time), usedMiles);
+                var drawerId = 'drawer-' + run.date;
+
+                var typeBadge = run.isRace
+                    ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-500/40'
+                    : (run.type.indexOf('Long') !== -1
+                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/30'
+                        : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border-indigo-500/30');
+
+                var card = document.createElement('div');
+                card.className = 'rounded-2xl border p-4 transition-all ' +
+                    (done
+                        ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-500/40'
+                        : 'bg-slate-50/70 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 hover:border-indigo-400/50');
+
+                card.innerHTML =
+                    '<div class="flex items-start gap-3.5">' +
+                        '<input type="checkbox" ' + (done ? 'checked' : '') + ' onchange="toggleRunDone(\'' + run.date + '\', this.checked)" class="mt-1 w-5 h-5 rounded accent-emerald-500 cursor-pointer shrink-0">' +
+                        '<div class="flex-1 min-w-0">' +
+                            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                                '<div class="flex items-center gap-2 flex-wrap">' +
+                                    '<span class="text-xs font-extrabold uppercase text-slate-500 dark:text-slate-400">' + run.day + ', ' + formatDateShort(run.date) + '</span>' +
+                                    '<span class="text-base font-black ' + (done ? 'line-through text-slate-400' : 'text-slate-900 dark:text-white') + '">' + run.miles + ' mi</span>' +
+                                '</div>' +
+                                '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ' + typeBadge + '">' + run.type + '</span>' +
+                            '</div>' +
+                            '<div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">' +
+                                '<button onclick="toggleDrawer(\'' + drawerId + '\')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">' +
+                                    (log.actualMiles || log.time || log.hr || log.notes ? 'Edit Logged Stats' : '+ Quick Log Stats') +
+                                '</button>' +
+                                '<div class="flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">' +
+                                    (log.actualMiles ? '<span>' + log.actualMiles + ' mi</span>' : '') +
+                                    (log.time ? '<span>&bull; ' + log.time + ' (' + paceStr + ')</span>' : '') +
+                                    (log.hr ? '<span>&bull; ' + log.hr + ' bpm</span>' : '') +
+                                '</div>' +
+                            '</div>' +
+                            '<div id="' + drawerId + '" class="hidden mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-2.5">' +
+                                '<div>' +
+                                    '<label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Actual Miles</label>' +
+                                    '<input type="number" step="0.1" min="0" value="' + esc(log.actualMiles) + '" placeholder="' + run.miles + '" onchange="updateRunField(\'' + run.date + '\', \'actualMiles\', this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white">' +
+                                '</div>' +
+                                '<div>' +
+                                    '<label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Time (MM:SS / H:MM:SS)</label>' +
+                                    '<input type="text" value="' + esc(log.time) + '" placeholder="e.g. 52:10" onchange="updateRunField(\'' + run.date + '\', \'time\', this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white">' +
+                                '</div>' +
+                                '<div>' +
+                                    '<label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Avg HR (bpm)</label>' +
+                                    '<input type="number" min="40" max="220" value="' + esc(log.hr) + '" placeholder="142" onchange="updateRunField(\'' + run.date + '\', \'hr\', this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white">' +
+                                '</div>' +
+                                '<div>' +
+                                    '<label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Auto Pace</label>' +
+                                    '<div class="px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/60 text-xs font-bold text-indigo-600 dark:text-indigo-300">' + paceStr + '</div>' +
+                                '</div>' +
+                                '<div class="sm:col-span-4">' +
+                                    '<input type="text" value="' + esc(log.notes) + '" placeholder="Notes (legs, weather, fueling)..." onchange="updateRunField(\'' + run.date + '\', \'notes\', this.value)" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white">' +
+                                '</div>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>';
+                container.appendChild(card);
+            }
+        }
+
+        function esc(v) { return v === undefined || v === null ? '' : String(v).replace(/"/g, '&quot;'); }
+
+        function toggleDrawer(id) {
+            var el = document.getElementById(id);
+            if (el) el.classList.toggle('hidden');
+        }
+
+        function cycleOffDay(key) {
+            var cycle = ['', 'Lift', 'Cross', 'Rest'];
+            var cur = state.offDays[key] || '';
+            var next = cycle[(cycle.indexOf(cur) + 1) % cycle.length];
+            state.offDays[key] = next;
+            saveState();
+            renderWeeklyView();
+        }
+        function toggleRunDone(runDate, checked) {
+            if (!state.logs[runDate]) state.logs[runDate] = { completed: false, actualMiles: '', time: '', hr: '', notes: '' };
+            state.logs[runDate].completed = checked;
+            saveState();
+            renderKPIs();
+            renderWeeklyView();
+            if (state.activeView === 'calendar') renderCalendarView();
+            if (state.activeView === 'analytics') renderChart();
+        }
+
+        function updateRunField(runDate, field, value) {
+            if (!state.logs[runDate]) state.logs[runDate] = { completed: false, actualMiles: '', time: '', hr: '', notes: '' };
+            state.logs[runDate][field] = value;
+            if (field === 'actualMiles' && parseFloat(value) > 0) state.logs[runDate].completed = true;
+            saveState();
+            renderKPIs();
+            renderWeeklyView();
+            if (state.activeView === 'analytics') renderChart();
+        }
+
+        // View 2: Calendar View
+        function getRunByDate(iso) {
+            var sched = getActiveSchedule();
+            for (var i = 0; i < sched.length; i++) {
+                for (var j = 0; j < sched[i].runs.length; j++) {
+                    if (sched[i].runs[j].date === iso) {
+                        return { run: sched[i].runs[j], week: sched[i].week, phase: sched[i].phase };
+                    }
+                }
+            }
+            return null;
+        }
+
+        function selectCalendarMonth(mIdx) {
+            state.calendarMonth = mIdx;
+            saveState();
+            renderCalendarView();
+        }
+
+        function renderCalendarView() {
+            var months = [
+                { name: 'Jan 2027', year: 2027, month: 0 },
+                { name: 'Feb 2027', year: 2027, month: 1 },
+                { name: 'Mar 2027', year: 2027, month: 2 },
+                { name: 'Apr 2027', year: 2027, month: 3 },
+                { name: 'May 2027', year: 2027, month: 4 }
+            ];
+
+            var tabs = document.getElementById('calendar-month-tabs');
+            tabs.innerHTML = '';
+            for (var m = 0; m < months.length; m++) {
+                var btn = document.createElement('button');
+                btn.setAttribute('onclick', 'selectCalendarMonth(' + m + ')');
+                btn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition ' +
+                    (m === state.calendarMonth ? 'bg-indigo-500 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white');
+                btn.textContent = months[m].name;
+                tabs.appendChild(btn);
+            }
+
+            var cur = months[state.calendarMonth];
+            var firstDay = new Date(cur.year, cur.month, 1);
+            var startOffset = firstDay.getDay(); // 0=Sun
+            var daysInMonth = new Date(cur.year, cur.month + 1, 0).getDate();
+            var totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+
+            var grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            for (var c = 0; c < totalCells; c++) {
+                var cellDate = new Date(cur.year, cur.month, 1 - startOffset + c);
+                var y = cellDate.getFullYear();
+                var mo = cellDate.getMonth();
+                var da = cellDate.getDate();
+                var iso = y + '-' + String(mo + 1).padStart(2, '0') + '-' + String(da).padStart(2, '0');
+                var isCurrentMonth = (mo === cur.month);
+                var isGapWeek = (state.scheduleMode === 'gap' && iso >= '2027-01-03' && iso <= '2027-01-09');
+                var isRaceDay = (iso === MARATHON_DATE);
+                var found = getRunByDate(iso);
+
+                var cell = document.createElement('div');
+                cell.className = 'min-h-[72px] sm:min-h-[92px] p-1.5 sm:p-2 rounded-xl border flex flex-col justify-between transition ' +
+                    (isRaceDay
+                        ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-400 dark:border-amber-500/70 ring-1 ring-amber-400/50'
+                        : (isCurrentMonth
+                            ? (isGapWeek
+                                ? 'bg-slate-100/80 dark:bg-slate-900/40 border-dashed border-slate-300 dark:border-slate-700'
+                                : 'bg-slate-50/70 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800')
+                            : 'bg-slate-100/40 dark:bg-slate-950/20 border-slate-100 dark:border-slate-900 opacity-70'));
+
+                var dayNumHtml = '<div class="flex items-center justify-between">' +
+                    '<span class="text-[11px] sm:text-xs font-bold ' + (isRaceDay ? 'text-amber-600 dark:text-amber-400' : (isCurrentMonth ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400')) + '">' +
+                    (mo === 11 && da >= 29 ? 'Dec ' + da : da) + '</span>' +
+                    (found ? '<span class="text-[9px] font-bold text-slate-400 hidden sm:inline">W' + found.week + '</span>' : '') +
+                    '</div>';
+
+                var bodyHtml = '';
+                if (isGapWeek && da === 3) {
+                    bodyHtml = '<div class="text-[9px] sm:text-[10px] font-semibold text-slate-400 leading-tight">Off / Recovery Gap Week</div>';
+                } else if (found) {
+                    var log = state.logs[found.run.date];
+                    var done = log && log.completed;
+                    var pillCls = done
+                        ? 'bg-emerald-500 text-white shadow-sm'
+                        : (found.run.isRace
+                            ? 'bg-amber-400 text-slate-950 font-black shadow-sm'
+                            : (found.run.type.indexOf('Long') !== -1
+                                ? 'bg-rose-500 text-white'
+                                : 'bg-indigo-500 text-white'));
+
+                    bodyHtml = '<button onclick="openRunModal(\'' + found.run.date + '\')" class="w-full text-left px-1.5 sm:px-2 py-1 rounded-lg text-[10px] sm:text-xs font-bold truncate hover:opacity-90 transition ' + pillCls + '">' +
+                        (done ? '\u2713 ' : '') + found.run.miles + ' mi' + (found.run.isRace ? (found.run.miles === 13.1 ? ' Half' : ' Race!') : '') +
+                        '</button>';
+                }
+
+                cell.innerHTML = dayNumHtml + bodyHtml;
+                grid.appendChild(cell);
+            }
+        }
+
+        // Run Modal (Calendar)
+        function openRunModal(runDate) {
+            var info = getRunByDate(runDate);
+            if (!info) return;
+            activeModalRunDate = runDate;
+            var log = state.logs[runDate] || { completed: false, actualMiles: '', time: '', hr: '', notes: '' };
+
+            var badge = document.getElementById('modal-run-badge');
+            badge.textContent = 'Week ' + info.week + ' \u2022 ' + info.phase;
+            badge.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider mb-1.5 ' + getPhaseBadgeClass(info.phase);
+
+            document.getElementById('modal-run-title').textContent = info.run.miles + ' mi — ' + info.run.type;
+            document.getElementById('modal-run-subtitle').textContent = info.run.day + ', ' + formatDateShort(info.run.date) + ', ' + info.run.date.split('-')[0];
+
+            document.getElementById('modal-completed').checked = !!log.completed;
+            document.getElementById('modal-miles').value = log.actualMiles || '';
+            document.getElementById('modal-miles').placeholder = info.run.miles;
+            document.getElementById('modal-time').value = log.time || '';
+            document.getElementById('modal-hr').value = log.hr || '';
+            document.getElementById('modal-notes').value = log.notes || '';
+            updateModalPacePreview();
+
+            var modal = document.getElementById('run-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function updateModalPacePreview() {
+            var info = getRunByDate(activeModalRunDate);
+            if (!info) return;
+            var m = parseFloat(document.getElementById('modal-miles').value) || info.run.miles;
+            var sec = parseTimeToSeconds(document.getElementById('modal-time').value);
+            document.getElementById('modal-pace-preview').textContent = formatPace(sec, m);
+        }
+
+        function closeRunModal() {
+            var modal = document.getElementById('run-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeModalRunDate = null;
+        }
+
+        function saveRunModal() {
+            if (!activeModalRunDate) return;
+            state.logs[activeModalRunDate] = {
+                completed: document.getElementById('modal-completed').checked,
+                actualMiles: document.getElementById('modal-miles').value,
+                time: document.getElementById('modal-time').value,
+                hr: document.getElementById('modal-hr').value,
+                notes: document.getElementById('modal-notes').value
+            };
+            saveState();
+            closeRunModal();
+            renderKPIs();
+            renderWeeklyView();
+            renderCalendarView();
+            showToast('Run log saved');
+        }
+
+        // View 3: Mileage Chart (Chart.js)
+        function renderChart() {
+            var sched = getActiveSchedule();
+            var labels = [];
+            var planned = [];
+            var completed = [];
+            var longRuns = [];
+
+            for (var i = 0; i < sched.length; i++) {
+                var w = sched[i];
+                labels.push('W' + w.week);
+                planned.push(w.plannedTotal);
+                var cSum = 0;
+                for (var j = 0; j < w.runs.length; j++) {
+                    var r = w.runs[j];
+                    var log = state.logs[r.date];
+                    if (log && log.completed) {
+                        var am = parseFloat(log.actualMiles);
+                        cSum += !isNaN(am) ? am : r.miles;
+                    }
+                }
+                completed.push(Number(cSum.toFixed(1)));
+                longRuns.push(w.runs[3].miles);
+            }
+
+            var isDark = state.theme === 'dark';
+            var tickColor = isDark ? '#94a3b8' : '#475569';
+            var gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.22)';
+
+            var ctx = document.getElementById('mileageChart').getContext('2d');
+            if (mileageChart) mileageChart.destroy();
+
+            mileageChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: 'Long Run / Race (mi)',
+                            data: longRuns,
+                            borderColor: '#f43f5e',
+                            backgroundColor: '#f43f5e',
+                            borderWidth: 2.5,
+                            pointRadius: 3.5,
+                            tension: 0.3,
+                            order: 1
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Planned Miles',
+                            data: planned,
+                            backgroundColor: 'rgba(99, 102, 241, 0.32)',
+                            borderColor: 'rgba(99, 102, 241, 0.9)',
+                            borderWidth: 1.5,
+                            borderRadius: 6,
+                            order: 2
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Completed Miles',
+                            data: completed,
+                            backgroundColor: 'rgba(16, 185, 129, 0.88)',
+                            borderColor: 'rgba(16, 185, 129, 1)',
+                            borderWidth: 1.5,
+                            borderRadius: 6,
+                            order: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: isDark ? '#0f172a' : '#1e293b',
+                            titleColor: '#f8fafc',
+                            bodyColor: '#cbd5e1',
+                            padding: 10
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 11 } } },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: gridColor },
+                            ticks: { color: tickColor, font: { size: 11 }, callback: function (v) { return v + ' mi'; } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // View 4: Pace & Split Calculator
+        function setCalcDistance(dist) {
+            calcDistance = dist;
+            var btnFull = document.getElementById('calc-btn-full');
+            var btnHalf = document.getElementById('calc-btn-half');
+            var active = 'bg-indigo-500 text-white shadow-sm';
+            var inactive = 'text-slate-600 dark:text-slate-400';
+            btnFull.className = 'flex-1 py-2 rounded-lg text-xs font-bold transition ' + (dist === 26.2 ? active : inactive);
+            btnHalf.className = 'flex-1 py-2 rounded-lg text-xs font-bold transition ' + (dist === 13.1 ? active : inactive);
+
+            if (dist === 13.1) {
+                document.getElementById('calc-hours').value = 2;
+                document.getElementById('calc-mins').value = 0;
+                document.getElementById('calc-secs').value = 0;
+            } else {
+                document.getElementById('calc-hours').value = 4;
+                document.getElementById('calc-mins').value = 15;
+                document.getElementById('calc-secs').value = 0;
+            }
+            calcFromFinishTime();
+        }
+
+        function formatHMS(totalSec) {
+            var h = Math.floor(totalSec / 3600);
+            var m = Math.floor((totalSec % 3600) / 60);
+            var s = Math.round(totalSec % 60);
+            if (s === 60) { s = 0; m++; }
+            if (m === 60) { m = 0; h++; }
+            return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        }
+
+        function calcFromFinishTime() {
+            var h = parseInt(document.getElementById('calc-hours').value, 10) || 0;
+            var m = parseInt(document.getElementById('calc-mins').value, 10) || 0;
+            var s = parseInt(document.getElementById('calc-secs').value, 10) || 0;
+            var totalSec = h * 3600 + m * 60 + s;
+            if (totalSec <= 0) return;
+
+            var paceSec = totalSec / calcDistance;
+            document.getElementById('calc-pace-min').value = Math.floor(paceSec / 60);
+            document.getElementById('calc-pace-sec').value = Math.round(paceSec % 60);
+            renderPaceResults(paceSec);
+        }
+
+        function calcFromPace() {
+            var pm = parseInt(document.getElementById('calc-pace-min').value, 10) || 0;
+            var ps = parseInt(document.getElementById('calc-pace-sec').value, 10) || 0;
+            var paceSec = pm * 60 + ps;
+            if (paceSec <= 0) return;
+
+            var totalSec = Math.round(paceSec * calcDistance);
+            document.getElementById('calc-hours').value = Math.floor(totalSec / 3600);
+            document.getElementById('calc-mins').value = Math.floor((totalSec % 3600) / 60);
+            document.getElementById('calc-secs').value = totalSec % 60;
+            renderPaceResults(paceSec);
+        }
+
+        function renderPaceResults(paceSec) {
+            document.getElementById('calc-summary-badge').textContent = formatPace(paceSec, 1);
+
+            // Training Zones
+            var zones = [
+                { name: 'Easy / Recovery', range: formatPace(paceSec + 60, 1) + ' – ' + formatPace(paceSec + 90, 1), cls: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
+                { name: 'Long Run (Zone 2)', range: formatPace(paceSec + 45, 1) + ' – ' + formatPace(paceSec + 75, 1), cls: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300' },
+                { name: 'Goal Race Pace', range: formatPace(paceSec, 1), cls: 'border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300' },
+                { name: 'Tempo / Threshold', range: formatPace(Math.max(240, paceSec - 35), 1) + ' – ' + formatPace(Math.max(240, paceSec - 20), 1), cls: 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300' }
+            ];
+            var zContainer = document.getElementById('training-zones-container');
+            zContainer.innerHTML = '';
+            for (var i = 0; i < zones.length; i++) {
+                var z = zones[i];
+                zContainer.innerHTML += '<div class="flex items-center justify-between px-3 py-2 rounded-xl border text-xs font-bold ' + z.cls + '"><span>' + z.name + '</span><span>' + z.range + '</span></div>';
+            }
+
+            // Splits Table
+            var checkpoints = calcDistance === 26.2
+                ? [
+                    { label: '5K', mi: 3.11 }, { label: '10K', mi: 6.21 }, { label: '10 Miles', mi: 10 },
+                    { label: 'Halfway', mi: 13.1 }, { label: '15 Miles', mi: 15 }, { label: '20 Miles', mi: 20 },
+                    { label: '25 Miles', mi: 25 }, { label: 'Finish (26.2)', mi: 26.2 }
+                ]
+                : [
+                    { label: '5K', mi: 3.11 }, { label: '5 Miles', mi: 5 }, { label: '10K', mi: 6.21 },
+                    { label: '8 Miles', mi: 8 }, { label: '10 Miles', mi: 10 }, { label: '12 Miles', mi: 12 },
+                    { label: 'Finish (13.1)', mi: 13.1 }
+                ];
+
+            var tbody = document.getElementById('splits-table-body');
+            tbody.innerHTML = '';
+            for (var k = 0; k < checkpoints.length; k++) {
+                var cp = checkpoints[k];
+                var evenSec = cp.mi * paceSec;
+                // Slight negative split: +1.5% slower first half, faster second half
+                var progress = cp.mi / calcDistance;
+                var negFactor = 1 + 0.015 * (1 - progress);
+                var negSec = cp.mi * paceSec * (progress === 1 ? 1 : negFactor);
+
+                tbody.innerHTML +=
+                    '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
+                        '<td class="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-200">' + cp.label + '</td>' +
+                        '<td class="py-2.5 px-3 text-slate-500 dark:text-slate-400">' + cp.mi + ' mi</td>' +
+                        '<td class="py-2.5 px-3 text-right font-semibold text-slate-700 dark:text-slate-300">' + formatHMS(evenSec) + '</td>' +
+                        '<td class="py-2.5 px-3 text-right font-bold text-indigo-600 dark:text-indigo-400">' + formatHMS(negSec) + '</td>' +
+                    '</tr>';
+            }
+        }
+
+        // Data Export / Import / Reset
+        function exportData() {
+            var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = '18wk-marathon-backup.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Backup exported as JSON');
+        }
+
+        function triggerImport() {
+            document.getElementById('import-file-input').click();
+        }
+
+        function handleImportFile(ev) {
+            var file = ev.target.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    var parsed = JSON.parse(e.target.result);
+                    if (parsed && typeof parsed === 'object' && parsed.logs) {
+                        state = Object.assign({}, state, parsed);
+                        var sched = getActiveSchedule();
+                        if (state.selectedWeek > sched.length) state.selectedWeek = sched.length;
+                        saveState();
+                        initRender();
+                        showToast('Training data imported!');
+                    } else {
+                        showToast('Invalid JSON backup file', 'error');
+                    }
+                } catch (err) {
+                    showToast('Could not read JSON file', 'error');
+                }
+                ev.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function openResetModal() {
+            var m = document.getElementById('reset-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            var m = document.getElementById('reset-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function confirmResetData() {
+            state.logs = {};
+            state.offDays = {};
+            saveState();
+            closeResetModal();
+            initRender();
+            showToast('All training data reset');
+        }
+
+        function initRender() {
+            applyTheme();
+            renderHeader();
+            renderKPIs();
+            renderWeeklyView();
+            setCalcDistance(26.2);
+            switchView(state.activeView || 'weekly');
+        }
+
+        window.onload = function () {
+            loadState();
+            initRender();
+        };
+    </script>
+</body>
+</html>
